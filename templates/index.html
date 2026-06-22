@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Waste Management System</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <span class="logo">♻️ WasteAI</span>
+    <a href="/history-page" class="nav-link">📋 History</a>
+  </nav>
+
+  <main class="container">
+    <h1>AI Waste Classifier</h1>
+    <p class="subtitle">Upload or capture an image to classify waste into: Biodegradable, Non-biodegradable, Recyclable, or Hazardous.</p>
+
+    <!-- Upload Area -->
+    <div class="upload-area" id="uploadArea">
+      <input type="file" id="fileInput" accept="image/*" hidden />
+      <div class="upload-placeholder" id="uploadPlaceholder" onclick="document.getElementById('fileInput').click()">
+        <span class="upload-icon">📁</span>
+        <p>Click to upload or drag & drop an image</p>
+        <span class="file-hint">JPG, PNG, WEBP up to 10MB</span>
+      </div>
+      <img id="previewImg" src="" alt="Preview" hidden />
+    </div>
+
+    <!-- Capture via camera -->
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">📂 Upload Image</button>
+      <button class="btn btn-secondary" id="cameraBtn" onclick="toggleCamera()">📷 Use Camera</button>
+      <button class="btn btn-primary" id="predictBtn" onclick="submitPrediction()" disabled>🔍 Classify</button>
+    </div>
+
+    <!-- Camera feed -->
+    <div id="cameraContainer" hidden>
+      <video id="videoFeed" autoplay playsinline></video>
+      <button class="btn btn-primary" onclick="captureFrame()">📸 Capture</button>
+      <canvas id="captureCanvas" hidden></canvas>
+    </div>
+
+    <!-- Result -->
+    <div id="resultCard" class="result-card hidden">
+      <h2>Classification Result</h2>
+      <div id="resultLabel" class="result-label"></div>
+      <div id="confidenceBar" class="confidence-section"></div>
+      <div id="allScores" class="scores-grid"></div>
+    </div>
+
+    <!-- Error -->
+    <div id="errorMsg" class="error-msg hidden"></div>
+
+    <!-- Loader -->
+    <div id="loader" class="loader hidden">Classifying…</div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

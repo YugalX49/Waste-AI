@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prediction History — WasteAI</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <span class="logo">♻️ WasteAI</span>
+    <a href="/" class="nav-link">🏠 Classifier</a>
+  </nav>
+
+  <main class="container">
+    <h1>Prediction History</h1>
+    <p class="subtitle">Last 100 classifications stored in MySQL.</p>
+
+    <div id="historyLoader" class="loader">Loading…</div>
+
+    <div id="historyError" class="error-msg hidden"></div>
+
+    <div class="table-wrapper">
+      <table id="historyTable" class="history-table hidden">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Filename</th>
+            <th>Predicted Label</th>
+            <th>Confidence</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <p id="noRecords" class="subtitle hidden">No predictions yet.</p>
+  </main>
+
+  <script>
+    async function loadHistory() {
+      try {
+        const res  = await fetch("/history");
+        const data = await res.json();
+        document.getElementById("historyLoader").classList.add("hidden");
+
+        if (data.error) throw new Error(data.error);
+        if (data.length === 0) {
+          document.getElementById("noRecords").classList.remove("hidden");
+          return;
+        }
+
+        const tbody = document.getElementById("historyBody");
+        data.forEach((row, i) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${i + 1}</td>
+            <td>${row.filename}</td>
+            <td><span class="badge badge-${row.predicted_label.replace(/[^a-zA-Z]/g,'')}">${row.predicted_label}</span></td>
+            <td>${row.confidence.toFixed(1)}%</td>
+            <td>${row.timestamp}</td>`;
+          tbody.appendChild(tr);
+        });
+
+        document.getElementById("historyTable").classList.remove("hidden");
+      } catch (err) {
+        document.getElementById("historyLoader").classList.add("hidden");
+        const el = document.getElementById("historyError");
+        el.textContent = "Error: " + err.message;
+        el.classList.remove("hidden");
+      }
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

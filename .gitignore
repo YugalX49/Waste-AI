@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+venv/
+C:\wai\
+
+# Model file (large binary)
+model.h5
+*.h5
+
+# Uploaded images
+uploads/
+
+# Dataset (too large for git)
+dataset/
+
+# Generated plots
+static/confusion_matrix.png
+static/training_curves.png
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
