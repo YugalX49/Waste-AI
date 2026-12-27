@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% set active = "about" %}
+{% block title %}About — WasteAI{% endblock %}
+
+{% block head %}
+<style>
+.pipeline{display:flex;align-items:center;gap:0;flex-wrap:wrap;margin-top:1.25rem}
+.pipe-step{flex:1;min-width:160px;background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;box-shadow:var(--shadow-sm);position:relative}
+.pipe-arrow{color:var(--faint);padding:0 .5rem;font-size:1.2rem;flex-shrink:0}
+.pipe-num{width:24px;height:24px;background:var(--green);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;margin-bottom:.6rem}
+.pipe-step h4{font-size:.85rem;font-weight:600;margin-bottom:.35rem}
+.pipe-step p{font-size:.78rem;color:var(--muted);line-height:1.5}
+.arch-table{width:100%;border-collapse:collapse;font-size:.875rem;background:var(--white);border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow-sm)}
+.arch-table th,.arch-table td{padding:.7rem 1rem;text-align:left;border-bottom:1px solid var(--border)}
+.arch-table th{background:var(--canvas);color:var(--faint);font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.arch-table tr:last-child td{border-bottom:none}
+.scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem}
+.scope-item{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow-sm)}
+.scope-item h4{font-size:.85rem;font-weight:600;margin-bottom:.35rem;color:var(--green)}
+.scope-item p{font-size:.78rem;color:var(--muted);line-height:1.5}
+@media(max-width:700px){.pipeline{flex-direction:column}.pipe-arrow{transform:rotate(90deg)}.scope-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-sm">
+  <div class="page-header">
+    <h1>About &amp; System Architecture</h1>
+    <p>Academic documentation for the AI-Based Waste Management System semester project.</p>
+  </div>
+
+  <!-- Problem statement -->
+  <div class="card mb-6">
+    <div class="section-label mb-4">Problem Statement</div>
+    <p class="text-sm" style="line-height:1.8;color:var(--muted)">Improper waste disposal is a growing environmental challenge. A significant proportion of recyclable and compostable waste ends up in landfills due to lack of awareness and accessible sorting tools. This project addresses that gap by providing an AI-powered, real-time waste classification system that identifies waste type from a photo and delivers actionable disposal guidance — making correct waste sorting accessible to anyone with a smartphone or computer.</p>
+  </div>
+
+  <!-- Objectives -->
+  <div class="card mb-6">
+    <div class="section-label mb-4">Project Objectives</div>
+    <ul style="display:flex;flex-direction:column;gap:.6rem;padding-left:1.25rem">
+      <li class="text-sm" style="color:var(--muted);line-height:1.6">Train a CNN classifier on a labelled waste image dataset to distinguish four categories: Biodegradable, Recyclable, Non-biodegradable, and Hazardous.</li>
+      <li class="text-sm" style="color:var(--muted);line-height:1.6">Build a Flask REST API that accepts image uploads and returns predictions with confidence scores.</li>
+      <li class="text-sm" style="color:var(--muted);line-height:1.6">Develop a multi-page web interface with classification, analytics, history, and a waste reference guide.</li>
+      <li class="text-sm" style="color:var(--muted);line-height:1.6">Persist all predictions to a MySQL database for history tracking and analytics.</li>
+    </ul>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="card mb-6">
+    <div class="section-label mb-4">System Pipeline</div>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num">1</div>
+        <h4>Image Input</h4>
+        <p>User uploads or captures a photo via the web UI. Accepted formats: JPG, PNG, WEBP up to 10 MB.</p>
+      </div>
+      <div class="pipe-arrow">›</div>
+      <div class="pipe-step">
+        <div class="pipe-num">2</div>
+        <h4>Preprocessing</h4>
+        <p>OpenCV decodes and resizes the image to 128×128 px. Pixel values are normalized to [0, 1].</p>
+      </div>
+      <div class="pipe-arrow">›</div>
+      <div class="pipe-step">
+        <div class="pipe-num">3</div>
+        <h4>CNN Inference</h4>
+        <p>TensorFlow/Keras CNN predicts a probability distribution across 4 classes. Argmax gives the label.</p>
+      </div>
+      <div class="pipe-arrow">›</div>
+      <div class="pipe-step">
+        <div class="pipe-num">4</div>
+        <h4>Disposal Engine</h4>
+        <p>Category is mapped to disposal instructions. Result is returned as JSON and saved to MySQL.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CNN Architecture -->
+  <div class="card mb-6">
+    <div class="section-label mb-4">CNN Architecture</div>
+    <table class="arch-table">
+      <thead><tr><th>Layer</th><th>Details</th></tr></thead>
+      <tbody>
+        <tr><td>Input</td><td>128 × 128 × 3 (RGB)</td></tr>
+        <tr><td>Conv Block 1</td><td>2 × Conv2D(32, 3×3) + BatchNorm + MaxPool(2×2) + Dropout(0.25)</td></tr>
+        <tr><td>Conv Block 2</td><td>2 × Conv2D(64, 3×3) + BatchNorm + MaxPool(2×2) + Dropout(0.25)</td></tr>
+        <tr><td>Conv Block 3</td><td>Conv2D(128, 3×3) + BatchNorm + MaxPool(2×2) + Dropout(0.40)</td></tr>
+        <tr><td>Dense</td><td>Flatten → Dense(256, ReLU) + Dropout(0.5)</td></tr>
+        <tr><td>Output</td><td>Dense(4, Softmax)</td></tr>
+        <tr><td>Optimizer</td><td>Adam — Loss: Categorical Cross-entropy</td></tr>
+        <tr><td>Callbacks</td><td>EarlyStopping (patience=6), ReduceLROnPlateau</td></tr>
+        <tr><td>Augmentation</td><td>Rotation ±20°, shift ±15%, zoom ±15%, horizontal flip</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Confidence handling -->
+  <div class="card mb-6">
+    <div class="section-label mb-4">Confidence Threshold Handling</div>
+    <p class="text-sm" style="color:var(--muted);line-height:1.8">The model always returns the argmax class. When the top confidence score is below 60%, the UI displays a low-confidence warning alongside the prediction, advising the user to try a clearer image or consult the Waste Guide. All scores across all 4 classes are shown in the results panel so users can assess ambiguous predictions themselves.</p>
+  </div>
+
+  <!-- Tech stack -->
+  <div class="card mb-6">
+    <div class="section-label mb-4">Technology Stack</div>
+    <table class="arch-table">
+      <thead><tr><th>Component</th><th>Technology</th></tr></thead>
+      <tbody>
+        <tr><td>ML Framework</td><td>TensorFlow 2.x / Keras</td></tr>
+        <tr><td>Image Processing</td><td>OpenCV (cv2)</td></tr>
+        <tr><td>Backend</td><td>Python 3.11 / Flask 3.x</td></tr>
+        <tr><td>Database</td><td>MySQL via mysql-connector-python</td></tr>
+        <tr><td>Frontend</td><td>HTML5, CSS3, Vanilla JavaScript</td></tr>
+        <tr><td>Icons</td><td>Lucide (SVG stroke icons)</td></tr>
+        <tr><td>Typography</td><td>Inter (Google Fonts)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Future scope -->
+  <div class="card">
+    <div class="section-label mb-4">Future Scope</div>
+    <div class="scope-grid">
+      <div class="scope-item"><h4>IoT Smart Bin Integration</h4><p>Connect the classifier to smart bins with sensors that automatically sort waste and alert collection services when full.</p></div>
+      <div class="scope-item"><h4>Municipal Collection Routing</h4><p>Aggregate classification data by location to optimise waste collection routes and reduce operational costs.</p></div>
+      <div class="scope-item"><h4>Mobile App</h4><p>Native iOS/Android app with offline CNN inference using TensorFlow Lite for use without internet connectivity.</p></div>
+      <div class="scope-item"><h4>Multi-language Support</h4><p>Localise disposal guidance for different countries and municipalities with region-specific recycling rules.</p></div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

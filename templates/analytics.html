@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% set active = "analytics" %}
+{% block title %}Analytics — WasteAI{% endblock %}
+
+{% block head %}
+<style>
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-top:1.25rem}
+.chart-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;box-shadow:var(--shadow-sm)}
+.chart-card h3{font-size:.9rem;font-weight:600;margin-bottom:1.25rem;color:var(--text)}
+.impact-card{background:var(--green-light);border:1px solid #C6DDD5;border-radius:var(--radius-lg);padding:1.5rem;margin-top:1.25rem}
+.impact-card h3{font-size:.9rem;font-weight:600;color:var(--green);margin-bottom:.5rem}
+.impact-card p{font-size:.875rem;color:var(--green-mid);line-height:1.6}
+.impact-stats{display:flex;gap:2rem;margin-top:1rem;flex-wrap:wrap}
+.impact-stat .val{font-size:1.5rem;font-weight:700;color:var(--green)}
+.impact-stat .lbl{font-size:.75rem;color:var(--green-mid);margin-top:.1rem}
+@media(max-width:700px){.charts-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>Analytics Dashboard</h1>
+    <p>Classification statistics and sustainability impact from stored prediction history.</p>
+  </div>
+
+  <div id="analyticsLoader" class="loader">Loading analytics…</div>
+  <div id="analyticsError" class="error-msg hidden"></div>
+
+  <div id="analyticsContent" class="hidden">
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Scanned</div><div class="kpi-value" id="kpiTotal">0</div><div class="kpi-sub">waste items</div></div>
+      <div class="kpi-card"><div class="kpi-label">Recyclable</div><div class="kpi-value cat-rec" id="kpiRec">0%</div><div class="kpi-sub">of all items</div></div>
+      <div class="kpi-card"><div class="kpi-label">Compostable</div><div class="kpi-value cat-bio" id="kpiBio">0%</div><div class="kpi-sub">biodegradable</div></div>
+      <div class="kpi-card"><div class="kpi-label">Hazardous Alerts</div><div class="kpi-value cat-haz" id="kpiHaz">0</div><div class="kpi-sub">items flagged</div></div>
+    </div>
+
+    <div class="charts-grid">
+      <!-- Donut chart -->
+      <div class="chart-card">
+        <h3>Waste Breakdown</h3>
+        <div class="donut-wrap">
+          <svg id="donutSvg" width="140" height="140" viewBox="0 0 140 140"></svg>
+          <div class="donut-legend" id="donutLegend"></div>
+        </div>
+      </div>
+
+      <!-- Activity bar chart -->
+      <div class="chart-card">
+        <h3>Activity — Last 7 Days</h3>
+        <div class="activity-chart" id="activityChart"></div>
+      </div>
+    </div>
+
+    <!-- Sustainability impact -->
+    <div class="impact-card">
+      <h3>Sustainability Impact Estimate</h3>
+      <p>Based on classification history, here is an estimate of the positive environmental impact from correct waste sorting.</p>
+      <div class="impact-stats">
+        <div class="impact-stat"><div class="val" id="impactDiverted">0</div><div class="lbl">items diverted from landfill</div></div>
+        <div class="impact-stat"><div class="val" id="impactRecycled">0</div><div class="lbl">recyclable items identified</div></div>
+        <div class="impact-stat"><div class="val" id="impactHaz">0</div><div class="lbl">hazardous items safely flagged</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CAT_COLORS = {
+  "Biodegradable":     "#2D6A4F",
+  "Recyclable":        "#2B5B84",
+  "Non-biodegradable": "#9C6644",
+  "Hazardous":         "#9B2226"
+};
+
+// Seed data shown when DB is empty
+const SEED = {
+  total: 142,
+  by_label: {"Biodegradable":38,"Recyclable":61,"Non-biodegradable":29,"Hazardous":14},
+  daily: [
+    {date:"Jun 15",count:12},{date:"Jun 16",count:18},{date:"Jun 17",count:9},
+    {date:"Jun 18",count:24},{date:"Jun 19",count:15},{date:"Jun 20",count:31},{date:"Jun 21",count:33}
+  ],
+  recyclable_pct: 43.0, compostable_pct: 26.8, hazardous_count: 14
+};
+
+fetch("/api/stats").then(r=>r.json()).then(raw=>{
+  const d = (raw.error || raw.total===0) ? SEED : raw;
+  render(d, raw.total===0);
+}).catch(()=>render(SEED, true));
+
+function render(d, seeded){
+  document.getElementById("analyticsLoader").classList.add("hidden");
+  document.getElementById("analyticsContent").classList.remove("hidden");
+  if(seeded){
+    const info = document.createElement("div");
+    info.className="info-msg mb-4";
+    info.textContent="No classification history found. Showing sample data for demonstration.";
+    document.getElementById("analyticsContent").prepend(info);
+  }
+
+  document.getElementById("kpiTotal").textContent = d.total;
+  document.getElementById("kpiRec").textContent   = d.recyclable_pct+"%";
+  document.getElementById("kpiBio").textContent   = d.compostable_pct+"%";
+  document.getElementById("kpiHaz").textContent   = d.hazardous_count;
+
+  // Impact
+  const diverted = Object.entries(d.by_label).filter(([k])=>k!=="Non-biodegradable").reduce((s,[,v])=>s+v,0);
+  document.getElementById("impactDiverted").textContent = diverted;
+  document.getElementById("impactRecycled").textContent = d.by_label["Recyclable"]||0;
+  document.getElementById("impactHaz").textContent      = d.by_label["Hazardous"]||0;
+
+  drawDonut(d.by_label, d.total);
+  drawActivity(d.daily);
+}
+
+function drawDonut(byLabel, total){
+  const svg    = document.getElementById("donutSvg");
+  const legend = document.getElementById("donutLegend");
+  const cx=70, cy=70, r=52, inner=32;
+  let angle = -Math.PI/2;
+  const entries = Object.entries(byLabel);
+  let paths="";
+  entries.forEach(([lbl,val])=>{
+    const pct   = val/total;
+    const sweep = pct * 2 * Math.PI;
+    const x1=cx+r*Math.cos(angle), y1=cy+r*Math.sin(angle);
+    angle+=sweep;
+    const x2=cx+r*Math.cos(angle), y2=cy+r*Math.sin(angle);
+    const xi1=cx+inner*Math.cos(angle-sweep), yi1=cy+inner*Math.sin(angle-sweep);
+    const xi2=cx+inner*Math.cos(angle), yi2=cy+inner*Math.sin(angle);
+    const large=sweep>Math.PI?1:0;
+    paths+=`<path d="M${x1},${y1} A${r},${r} 0 ${large},1 ${x2},${y2} L${xi2},${yi2} A${inner},${inner} 0 ${large},0 ${xi1},${yi1} Z" fill="${CAT_COLORS[lbl]||'#ccc'}" opacity=".85"/>`;
+  });
+  svg.innerHTML=paths+`<text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#1C1E1B">${total}</text><text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="9" fill="#9A9D96">items</text>`;
+
+  legend.innerHTML=entries.map(([lbl,val])=>`
+    <div class="legend-row">
+      <div class="legend-dot" style="background:${CAT_COLORS[lbl]||'#ccc'}"></div>
+      <span class="legend-label">${lbl}</span>
+      <span class="legend-val">${val}</span>
+    </div>`).join("");
+}
+
+function drawActivity(daily){
+  const chart = document.getElementById("activityChart");
+  const max   = Math.max(...daily.map(d=>d.count), 1);
+  chart.innerHTML = daily.map(d=>{
+    const h = Math.max(4, Math.round((d.count/max)*100));
+    return `<div class="act-bar-wrap">
+      <div class="act-count">${d.count}</div>
+      <div class="act-bar" style="height:${h}px"></div>
+      <div class="act-label">${d.date}</div>
+    </div>`;
+  }).join("");
+}
+</script>
+{% endblock %}

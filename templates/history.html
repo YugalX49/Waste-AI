@@ -1,77 +1,137 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prediction History — WasteAI</title>
-  <link rel="stylesheet" href="/static/style.css" />
-</head>
-<body>
-  <nav class="navbar">
-    <span class="logo">♻️ WasteAI</span>
-    <a href="/" class="nav-link">🏠 Classifier</a>
-  </nav>
+{% extends "base.html" %}
+{% set active = "history" %}
+{% block title %}History — WasteAI{% endblock %}
 
-  <main class="container">
-    <h1>Prediction History</h1>
-    <p class="subtitle">Last 100 classifications stored in MySQL.</p>
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>Classification History</h1>
+    <p>All past predictions stored in MySQL. Search, filter, export, or delete records.</p>
+  </div>
 
-    <div id="historyLoader" class="loader">Loading…</div>
-
-    <div id="historyError" class="error-msg hidden"></div>
-
-    <div class="table-wrapper">
-      <table id="historyTable" class="history-table hidden">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Filename</th>
-            <th>Predicted Label</th>
-            <th>Confidence</th>
-            <th>Timestamp</th>
-          </tr>
-        </thead>
-        <tbody id="historyBody"></tbody>
-      </table>
+  <!-- Filter bar -->
+  <div class="filter-bar mb-6">
+    <div class="search-wrap">
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="search-input" id="searchInput" type="text" placeholder="Search by filename…" oninput="filterTable()"/>
     </div>
-    <p id="noRecords" class="subtitle hidden">No predictions yet.</p>
-  </main>
+    <select class="filter-select" id="catFilter" onchange="filterTable()">
+      <option value="">All Categories</option>
+      <option>Biodegradable</option>
+      <option>Recyclable</option>
+      <option>Non-biodegradable</option>
+      <option>Hazardous</option>
+    </select>
+    <select class="filter-select" id="sortFilter" onchange="filterTable()">
+      <option value="desc">Newest first</option>
+      <option value="asc">Oldest first</option>
+    </select>
+    <a href="/api/history/export" class="btn btn-secondary btn-sm">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export CSV
+    </a>
+    <button class="btn btn-danger btn-sm" onclick="clearAll()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      Clear All
+    </button>
+  </div>
 
-  <script>
-    async function loadHistory() {
-      try {
-        const res  = await fetch("/history");
-        const data = await res.json();
-        document.getElementById("historyLoader").classList.add("hidden");
+  <div id="histLoader" class="loader">Loading history…</div>
+  <div id="histError" class="error-msg hidden"></div>
+  <p id="noRecords" class="text-muted text-sm hidden" style="padding:1rem 0">No records found.</p>
 
-        if (data.error) throw new Error(data.error);
-        if (data.length === 0) {
-          document.getElementById("noRecords").classList.remove("hidden");
-          return;
-        }
+  <div class="table-wrap hidden" id="tableWrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Filename</th>
+          <th>Category</th>
+          <th>Confidence</th>
+          <th>Date &amp; Time</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="histBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
 
-        const tbody = document.getElementById("historyBody");
-        data.forEach((row, i) => {
-          const tr = document.createElement("tr");
-          tr.innerHTML = `
-            <td>${i + 1}</td>
-            <td>${row.filename}</td>
-            <td><span class="badge badge-${row.predicted_label.replace(/[^a-zA-Z]/g,'')}">${row.predicted_label}</span></td>
-            <td>${row.confidence.toFixed(1)}%</td>
-            <td>${row.timestamp}</td>`;
-          tbody.appendChild(tr);
-        });
+{% block scripts %}
+<script>
+const BADGE = {
+  "Biodegradable":     "badge-bio",
+  "Recyclable":        "badge-rec",
+  "Non-biodegradable": "badge-non",
+  "Hazardous":         "badge-haz"
+};
 
-        document.getElementById("historyTable").classList.remove("hidden");
-      } catch (err) {
-        document.getElementById("historyLoader").classList.add("hidden");
-        const el = document.getElementById("historyError");
-        el.textContent = "Error: " + err.message;
-        el.classList.remove("hidden");
-      }
-    }
+let allRows = [];
 
-    loadHistory();
-  </script>
-</body>
-</html>
+fetch("/history").then(r=>r.json()).then(data=>{
+  document.getElementById("histLoader").classList.add("hidden");
+  if(data.error){ showErr(data.error); return; }
+  allRows = data;
+  renderTable(allRows);
+}).catch(e=>{ document.getElementById("histLoader").classList.add("hidden"); showErr(e.message); });
+
+function renderTable(rows){
+  const tbody = document.getElementById("histBody");
+  if(!rows.length){
+    document.getElementById("tableWrap").classList.add("hidden");
+    document.getElementById("noRecords").classList.remove("hidden");
+    return;
+  }
+  document.getElementById("noRecords").classList.add("hidden");
+  document.getElementById("tableWrap").classList.remove("hidden");
+  tbody.innerHTML = rows.map((r,i)=>`
+    <tr id="row-${r.id}">
+      <td class="text-muted text-xs">${i+1}</td>
+      <td class="text-sm" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.filename}</td>
+      <td><span class="pill ${BADGE[r.predicted_label]||''}">${r.predicted_label}</span></td>
+      <td class="text-sm font-semibold">${r.confidence.toFixed(1)}%</td>
+      <td class="text-sm text-muted">${r.timestamp}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick="deleteRow(${r.id})">
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+        </button>
+      </td>
+    </tr>`).join("");
+}
+
+function filterTable(){
+  const q    = document.getElementById("searchInput").value.toLowerCase();
+  const cat  = document.getElementById("catFilter").value;
+  const sort = document.getElementById("sortFilter").value;
+  let rows   = allRows.filter(r=>{
+    const matchQ   = !q   || r.filename.toLowerCase().includes(q);
+    const matchCat = !cat || r.predicted_label === cat;
+    return matchQ && matchCat;
+  });
+  if(sort==="asc") rows = [...rows].reverse();
+  renderTable(rows);
+}
+
+function deleteRow(id){
+  if(!confirm("Delete this record?")) return;
+  fetch(`/api/history/${id}`,{method:"DELETE"}).then(r=>r.json()).then(d=>{
+    if(d.ok){ allRows=allRows.filter(r=>r.id!==id); filterTable(); }
+    else showErr(d.error);
+  });
+}
+
+function clearAll(){
+  if(!confirm("Delete ALL history? This cannot be undone.")) return;
+  fetch("/api/history/clear",{method:"DELETE"}).then(r=>r.json()).then(d=>{
+    if(d.ok){ allRows=[]; renderTable([]); }
+    else showErr(d.error);
+  });
+}
+
+function showErr(msg){
+  const el=document.getElementById("histError");
+  el.textContent=msg; el.classList.remove("hidden");
+}
+</script>
+{% endblock %}
