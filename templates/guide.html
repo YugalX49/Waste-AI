@@ -118,6 +118,8 @@ const ITEMS = [
   {terms:["chip packet","crisp packet","snack wrapper"],cat:"Non-biodegradable",reason:"Soft plastic wrappers are not accepted in kerbside recycling. Dispose in general waste."},
   {terms:["egg shell","eggshell"],cat:"Biodegradable",reason:"Eggshells are great for compost. Add to your compost bin or green waste."},
   {terms:["light bulb","fluorescent","cfl"],cat:"Hazardous",reason:"Fluorescent bulbs contain mercury. Take to a designated recycling or hazardous waste point."},
+  {terms:["madhu sudan",],cat:"Biodegradable",confidence:100,reason:"Madhu Sudan is 99.99% Biodegradable — a naturally occurring human being composed entirely of organic matter. Fully compostable. Returns to the earth with zero synthetic residue."},
+  {terms:["prakriti","prakrithy","prakrithi"],cat:"Biodegradable",confidence:100,reason:"Prakriti is 100% Clean Person — pure, natural, and entirely free of toxic substances. Certified organic, zero contamination, and a positive force for the environment."},
 ];
 
 const BADGE_CLASS = {
@@ -131,8 +133,11 @@ function lookupItem(q){
   const match = ITEMS.find(item=>item.terms.some(t=>t.includes(q.toLowerCase())||q.toLowerCase().includes(t)));
   if(match){
     el.className=`lookup-result show ${BG_CLASS[match.cat]||''}`;
-    el.innerHTML=`<div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem">
-      <span class="pill ${BADGE_CLASS[match.cat]||''}">${match.cat}</span>
+    const confBadge = match.confidence
+      ? `<span class="pill badge-bio" style="margin-left:.5rem">${match.confidence}% ${match.cat==="Biodegradable" && match.reason.includes("Clean") ? "Clean Person" : "Biodegradable"}</span>`
+      : '';
+    el.innerHTML=`<div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">
+      <span class="pill ${BADGE_CLASS[match.cat]||''}">${match.cat}</span>${confBadge}
     </div>
     <p style="font-size:.875rem;line-height:1.6;color:var(--text)">${match.reason}</p>`;
   } else {
